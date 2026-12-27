@@ -17,6 +17,7 @@ import io
 import json
 import re
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -32,10 +33,18 @@ LAT_MIN, LAT_MAX, LON_MIN, LON_MAX = 35.0, 47.5, 6.0, 19.0
 MINIMO_IMPIANTI = 1000  # sotto questa soglia il file è considerato incompleto
 
 
-def scarica(url):
+def scarica(url, tentativi=4):
+    """Scarica un file, riprovando se il sito del Ministero non risponde."""
     richiesta = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (aggiornamento-prezzi)"})
-    with urllib.request.urlopen(richiesta, timeout=120) as risposta:
-        return risposta.read()
+    for tentativo in range(1, tentativi + 1):
+        try:
+            with urllib.request.urlopen(richiesta, timeout=60) as risposta:
+                return risposta.read()
+        except OSError as errore:
+            print(f"Tentativo {tentativo} di {tentativi} fallito per {url}: {errore}", file=sys.stderr)
+            if tentativo == tentativi:
+                raise
+            time.sleep(20 * tentativo)
 
 
 def decodifica(dati):

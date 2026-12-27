@@ -29,7 +29,19 @@ jobs:
         with:
           python-version: "3.12"
       - name: Scarica i prezzi dal Ministero
+        id: prezzi
+        continue-on-error: true
         run: python3 scripts/aggiorna_dati.py site/data
+      - name: Se il Ministero non risponde, riusa i prezzi già pubblicati
+        if: steps.prezzi.outcome == 'failure'
+        run: |
+          mkdir -p site/data
+          for carburante in gasolio benzina gpl metano; do
+            curl --fail --silent --show-error --retry 3 \
+              -o "site/data/$carburante.json" \
+              "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/$carburante.json"
+          done
+          echo "::warning::Il sito del Ministero non ha risposto: pubblicati i prezzi dell'ultimo aggiornamento riuscito."
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
