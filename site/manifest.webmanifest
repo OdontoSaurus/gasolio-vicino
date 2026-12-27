@@ -1,6 +1,6 @@
 {
-  "name": "Pieno conveniente",
-  "short_name": "Pieno",
+  "name": "myFuel",
+  "short_name": "myFuel",
   "description": "Trova il distributore dove il pieno ti costa meno, contando prezzo e strada.",
   "lang": "it",
   "start_url": ".",

@@ -1,4 +1,4 @@
-# Pieno conveniente
+# myFuel
 
 App web che mostra il prezzo del carburante scelto nei distributori vicini e consiglia
 dove fare rifornimento, contando sia il prezzo sia la strada da fare.
