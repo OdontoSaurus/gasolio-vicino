@@ -31,7 +31,7 @@
   const SERVIZIO_GOOGLE = "https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix";
   const MASSIMO_GOOGLE = 25;          // distributori chiesti a Google per ogni ricerca
   const TETTO_GOOGLE_GIORNO = 500;    // uguale alla quota giornaliera impostata su Google Cloud
-  const TETTO_GOOGLE_MESE = 4500;     // per dispositivo: con due dispositivi si resta sotto i 10.000 gratuiti al mese
+  const TETTO_GOOGLE_MESE = 9000;     // per dispositivo, sotto la soglia gratuita mensile di 10.000 elementi
   const CHIAVE_GOOGLE = "myfuel-chiave-google", USO_GOOGLE = "myfuel-google-uso", MEMORIA_GOOGLE = "myfuel-google-percorsi";
   const leggi = (nome, vuoto) => { try { return JSON.parse(localStorage.getItem(nome)) ?? vuoto; } catch { return vuoto; } };
   const scrivi = (nome, valore) => { try { localStorage.setItem(nome, JSON.stringify(valore)); } catch { /* senza memoria va bene lo stesso */ } };
