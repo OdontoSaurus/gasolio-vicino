@@ -22,6 +22,11 @@
   let posizione = null;   // { lat, lon, nome }
   let comuni = new Map(); // "comune (pr)" -> { lat, lon, nome }
   const archivio = {};    // carburante -> dati già scaricati
+  const strade = new Map(); // "lat,lon" del distributore -> { km, minuti } su strada, per la posizione attuale
+  const SERVIZIO_PERCORSI = "https://router.project-osrm.org/table/v1/driving/";
+  const MASSIMO_PERCORSI = 80;  // distributori per cui chiedo la strada reale a ogni ricerca
+  let attesaPercorsi = null;
+  let giro = 0;                 // cambia a ogni nuova posizione, per ignorare risposte arrivate tardi
 
   function stato(testo, errore = false) {
     $("stato").textContent = testo;
@@ -88,10 +93,14 @@
       if (prezzo == null) continue;
       const giorni = giorniDa(r[iData]);
       if (giorni > GIORNI_SCARTATO) continue;
-      const strada = distanzaKm(posizione.lat, posizione.lon, r[LAT], r[LON]) * FATTORE_STRADA;
+      const aria = distanzaKm(posizione.lat, posizione.lon, r[LAT], r[LON]);
+      if (aria > raggio) continue;   // la strada non è mai più corta della linea d'aria
+      const reale = strade.get(`${r[LAT]},${r[LON]}`);
+      const strada = reale ? reale.km : aria * FATTORE_STRADA;
       if (strada > raggio) continue;
       const viaggio = (strada * 2 / kml) * prezzo;   // andata e ritorno
-      trovati.push({ r, prezzo, giorni, data: r[iData], strada, viaggio, totale: prezzo * litri + viaggio });
+      trovati.push({ r, prezzo, giorni, data: r[iData], strada, viaggio, totale: prezzo * litri + viaggio,
+        reale: !!reale, minuti: reale ? reale.minuti : null });
     }
     // I gestori a volte comunicano un prezzo sbagliato: scarto quelli troppo lontani dal prezzo tipico della zona.
     if (trovati.length >= 4) {
@@ -100,6 +109,37 @@
       return trovati.filter((v) => v.prezzo >= mediana * 0.8 && v.prezzo <= mediana * 1.5);
     }
     return trovati;
+  }
+
+  // Chiede al servizio di percorsi i km reali su strada per i distributori più promettenti.
+  function chiediPercorsi(trovati) {
+    clearTimeout(attesaPercorsi);
+    const mancanti = trovati.filter((v) => !v.reale).sort((a, b) => a.totale - b.totale).slice(0, MASSIMO_PERCORSI);
+    if (mancanti.length === 0) return;
+    const mioGiro = giro;
+    attesaPercorsi = setTimeout(async () => {
+      try {
+        const punti = [[posizione.lon, posizione.lat], ...mancanti.map((v) => [v.r[LON], v.r[LAT]])]
+          .map((c) => c.join(",")).join(";");
+        const risposta = await fetch(`${SERVIZIO_PERCORSI}${punti}?sources=0&annotations=distance,duration`,
+          { signal: AbortSignal.timeout(15000) });
+        const esito = await risposta.json();
+        if (mioGiro !== giro || esito.code !== "Ok") return;
+        mancanti.forEach((v, i) => {
+          const metri = esito.distances[0][i + 1], secondi = esito.durations[0][i + 1];
+          if (metri == null) return;   // punto non raggiungibile: resta la stima
+          strade.set(`${v.r[LAT]},${v.r[LON]}`, { km: metri / 1000, minuti: Math.max(1, Math.round(secondi / 60)) });
+        });
+        mostra(false);
+      } catch { /* servizio non raggiungibile: restano le distanze stimate */ }
+    }, 700);
+  }
+
+  function nuovaPosizione(p) {
+    posizione = p;
+    strade.clear();
+    giro++;
+    mostra();
   }
 
   function scheda(v, perche) {
@@ -128,7 +168,7 @@
       return s;
     };
     numeri.append(
-      voce("Distanza", km(v.strada)),
+      voce(v.reale ? "Su strada" : "Distanza stimata", km(v.strada) + (v.minuti ? `, ${v.minuti} min` : "")),
       voce("Costo reale", euro(v.totale)),
       voce("di cui viaggio", euro(v.viaggio)),
     );
@@ -159,14 +199,14 @@
     return el;
   }
 
-  function mostra() {
+  function mostra(aggiornaPercorsi = true) {
     if (!dati || !posizione) return;
     const trovati = calcola();
+    if (aggiornaPercorsi) chiediPercorsi(trovati);
     const { litri, raggio, ordine } = impostazioni;
     $("consiglio").hidden = $("elenco").hidden = trovati.length === 0;
     if (trovati.length === 0) {
-      stato(`Nessun distributore con questo carburante entro ${raggio} km da ${posizione.nome}. Prova ad aumentare la distanza massima qui sotto.`, true);
-      $("impostazioni").open = true;
+      stato(`Nessun distributore con questo carburante entro ${raggio} km da ${posizione.nome}. Prova ad aumentare il raggio qui sopra.`, true);
       return;
     }
     stato(`${trovati.length} distributori entro ${raggio} km da ${posizione.nome}.`);
@@ -223,9 +263,8 @@
     const fine = () => { bottone.disabled = false; bottone.textContent = "Usa la mia posizione"; };
     navigator.geolocation.getCurrentPosition((p) => {
       fine();
-      posizione = { lat: p.coords.latitude, lon: p.coords.longitude, nome: "te" };
       $("comune").value = "";
-      mostra();
+      nuovaPosizione({ lat: p.coords.latitude, lon: p.coords.longitude, nome: "te" });
     }, (e) => {
       fine();
       stato(e.code === 1
@@ -247,8 +286,7 @@
       stato("Non trovo questo comune tra quelli con distributori. Controlla come è scritto.", true);
       return;
     }
-    posizione = trovato;
-    mostra();
+    nuovaPosizione(trovato);
   }
 
   // Collega i controlli alle impostazioni
