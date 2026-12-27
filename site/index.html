@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pieno conveniente</title>
+<meta name="description" content="Trova il distributore dove il pieno ti costa meno, contando prezzo e strada da fare.">
+<meta name="theme-color" content="#1257c9">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icona.svg" type="image/svg+xml">
+<link rel="stylesheet" href="stile.css">
+</head>
+<body>
+<header>
+  <div class="dentro">
+    <h1>Pieno conveniente</h1>
+    <p id="sottotitolo">Dove ti costa meno fare rifornimento, contando anche la strada.</p>
+    <div class="riga">
+      <label>Carburante
+        <select id="carburante">
+          <option value="gasolio">Gasolio</option>
+          <option value="benzina">Benzina</option>
+          <option value="gpl">GPL</option>
+          <option value="metano">Metano</option>
+        </select>
+      </label>
+      <label>Modalità
+        <select id="modo">
+          <option value="self">Self service</option>
+          <option value="servito">Servito</option>
+        </select>
+      </label>
+    </div>
+    <button id="gps" class="primario" type="button">Usa la mia posizione</button>
+    <label class="cerca">Oppure scrivi un comune
+      <input id="comune" type="search" list="comuni" autocomplete="off" placeholder="Es. Reggio Calabria">
+      <datalist id="comuni"></datalist>
+    </label>
+  </div>
+</header>
+
+<main class="dentro">
+  <p id="stato" role="status">Carico i prezzi…</p>
+
+  <section id="consiglio" hidden>
+    <h2>Il mio consiglio</h2>
+    <div id="migliore"></div>
+  </section>
+
+  <section id="elenco" hidden>
+    <h2 id="titolo-elenco">Tutti i distributori nel raggio</h2>
+    <div class="riga">
+      <label>Ordina per
+        <select id="ordine">
+          <option value="totale">Costo reale</option>
+          <option value="prezzo">Prezzo al litro</option>
+          <option value="distanza">Distanza</option>
+        </select>
+      </label>
+    </div>
+    <ol id="lista"></ol>
+  </section>
+
+  <details id="impostazioni">
+    <summary>La tua auto e le tue abitudini</summary>
+    <div class="riga">
+      <label>Km con un litro
+        <input id="kml" type="number" inputmode="decimal" min="3" max="40" step="0.5">
+      </label>
+      <label>Litri per rifornimento
+        <input id="litri" type="number" inputmode="decimal" min="5" max="150" step="1">
+      </label>
+      <label>Distanza massima (km)
+        <input id="raggio" type="number" inputmode="decimal" min="1" max="100" step="1">
+      </label>
+    </div>
+    <p class="nota">Il costo reale somma il prezzo del rifornimento e il carburante che consumi per andare al distributore e tornare. La strada è stimata aumentando del 30% la distanza in linea d'aria.</p>
+  </details>
+
+  <footer>
+    <p id="aggiornamento"></p>
+    <p>Prezzi comunicati dai gestori al Ministero delle Imprese e del Made in Italy, <a href="https://www.mimit.gov.it/it/open-data/elenco-dataset/carburanti-prezzi-praticati-e-anagrafica-degli-impianti">open data MIMIT</a>, licenza IODL 2.0. Il prezzo alla pompa può essere cambiato nel frattempo.</p>
+  </footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
