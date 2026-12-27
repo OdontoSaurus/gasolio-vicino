@@ -47,12 +47,16 @@
   const numero = (n) => n.toLocaleString("it-IT", { useGrouping: "always" });
 
   function mostraConsumo() {
+    const oggi = usoGoogleOggi(), mese = usoGoogle();
+    const vicinoOggi = oggi >= TETTO_GOOGLE_GIORNO * 0.8, vicinoMese = mese >= TETTO_GOOGLE_MESE * 0.8;
+    let avviso = "";
+    if (vicinoOggi) avviso = ` Attenzione: oggi restano ${numero(Math.max(0, TETTO_GOOGLE_GIORNO - oggi))} percorsi, poi fino alle 9 di domattina uso quelli gratuiti.`;
+    else if (vicinoMese) avviso = ` Attenzione: questo mese restano ${numero(Math.max(0, TETTO_GOOGLE_MESE - mese))} percorsi, poi fino al mese prossimo uso quelli gratuiti.`;
     $("consumo").hidden = !chiaveGoogle;
-    $("consumo").textContent = `Percorsi Google su questo dispositivo: oggi ${numero(usoGoogleOggi())} di ${numero(TETTO_GOOGLE_GIORNO)}, ` +
-      `questo mese ${numero(usoGoogle())} di ${numero(TETTO_GOOGLE_MESE)}.`;
+    $("consumo").className = "nota" + (avviso ? " vecchio" : "");
+    $("consumo").textContent = `Percorsi Google su questo dispositivo: oggi ${numero(oggi)} di ${numero(TETTO_GOOGLE_GIORNO)}, ` +
+      `questo mese ${numero(mese)} di ${numero(TETTO_GOOGLE_MESE)}.` + avviso;
   }
-  // Le distanze di Google vengono ricordate per zona di partenza (circa 100 metri), per non richiederle ogni volta.
-  const zona = () => `${posizione.lat.toFixed(3)},${posizione.lon.toFixed(3)}`;
 
   function avvisoGoogle(testo) {
     mostraConsumo();
