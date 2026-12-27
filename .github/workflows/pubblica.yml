@@ -42,6 +42,11 @@ jobs:
               "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/$carburante.json"
           done
           echo "::warning::Il sito del Ministero non ha risposto: pubblicati i prezzi dell'ultimo aggiornamento riuscito."
+      - name: Segna la versione, così i dispositivi scaricano sempre i file aggiornati
+        run: |
+          VERSIONE="$(date -u +%Y%m%d-%H%M)-${GITHUB_SHA::7}"
+          sed -i "s/VERSIONE/$VERSIONE/g" site/index.html
+          grep -n "$VERSIONE" site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

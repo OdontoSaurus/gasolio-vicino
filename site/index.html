@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#1257c9">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icona.svg" type="image/svg+xml">
-<link rel="stylesheet" href="stile.css">
+<link rel="stylesheet" href="stile.css?v=VERSIONE">
 </head>
 <body>
 <header>
@@ -90,10 +90,11 @@
   <footer>
     <p class="nota">Il costo reale somma il prezzo del rifornimento e il carburante che consumi per andare al distributore e tornare. Per i distributori più convenienti la distanza è quella reale su strada. Dove compare «Distanza stimata» è la linea d'aria aumentata del 30%. I minuti non tengono conto del traffico.</p>
     <p id="aggiornamento"></p>
+    <p>Versione dell'app: <span id="versione">VERSIONE</span></p>
     <p>Prezzi comunicati dai gestori al Ministero delle Imprese e del Made in Italy, <a href="https://www.mimit.gov.it/it/open-data/elenco-dataset/carburanti-prezzi-praticati-e-anagrafica-degli-impianti">open data MIMIT</a>, licenza IODL 2.0. Il prezzo alla pompa può essere cambiato nel frattempo.</p>
     <p>Percorsi calcolati da <a href="https://project-osrm.org/">OSRM</a> su dati © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Per calcolarli, il punto da cui cerchi e i distributori vicini vengono inviati a quel servizio. Se hai salvato una chiave Google, gli stessi punti vengono inviati anche a Google. Nient'altro lascia il tuo telefono.</p>
   </footer>
 </main>
-<script src="app.js"></script>
+<script src="app.js?v=VERSIONE"></script>
 </body>
 </html>

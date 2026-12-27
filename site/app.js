@@ -1,5 +1,17 @@
 "use strict";
 {
+  // Se qualcosa va storto lo mostro nella pagina, così il problema si vede invece di restare muto.
+  const segnala = (errore) => {
+    const riga = document.getElementById("stato");
+    if (!riga) return;
+    riga.hidden = false;
+    riga.className = "errore";
+    riga.textContent = "Si è verificato un errore nell'app: " + (errore && errore.message ? errore.message : errore) +
+      ". Ricarica la pagina; se si ripete, mandami questa scritta.";
+  };
+  window.addEventListener("error", (e) => segnala(e.error || e.message));
+  window.addEventListener("unhandledrejection", (e) => segnala(e.reason));
+
   // Posizione delle colonne in ogni riga dei file data/<carburante>.json
   const LAT = 0, LON = 1, NOME = 2, BANDIERA = 3, INDIRIZZO = 4, COMUNE = 5, PROVINCIA = 6,
     P_SELF = 7, D_SELF = 8, P_SERVITO = 9, D_SERVITO = 10;
