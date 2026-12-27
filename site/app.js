@@ -93,6 +93,12 @@
       const viaggio = (strada * 2 / kml) * prezzo;   // andata e ritorno
       trovati.push({ r, prezzo, giorni, data: r[iData], strada, viaggio, totale: prezzo * litri + viaggio });
     }
+    // I gestori a volte comunicano un prezzo sbagliato: scarto quelli troppo lontani dal prezzo tipico della zona.
+    if (trovati.length >= 4) {
+      const ordinati = trovati.map((v) => v.prezzo).sort((a, b) => a - b);
+      const mediana = ordinati[Math.floor(ordinati.length / 2)];
+      return trovati.filter((v) => v.prezzo >= mediana * 0.8 && v.prezzo <= mediana * 1.5);
+    }
     return trovati;
   }
 
@@ -111,7 +117,7 @@
 
     const dove = document.createElement("div");
     dove.className = "dove";
-    dove.textContent = `${r[INDIRIZZO]}, ${r[COMUNE]} (${r[PROVINCIA]})`;
+    dove.textContent = [r[INDIRIZZO].replace(/\bnull\b/gi, "").trim(), `${r[COMUNE]} (${r[PROVINCIA]})`].filter(Boolean).join(", ");
 
     const numeri = document.createElement("div");
     numeri.className = "numeri";
