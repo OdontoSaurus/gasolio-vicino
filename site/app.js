@@ -58,6 +58,9 @@
       `questo mese ${numero(mese)} di ${numero(TETTO_GOOGLE_MESE)}.` + avviso;
   }
 
+  // Le distanze di Google vengono ricordate per zona di partenza (circa 100 metri), per non richiederle ogni volta.
+  const zona = () => `${posizione.lat.toFixed(3)},${posizione.lon.toFixed(3)}`;
+
   function avvisoGoogle(testo) {
     mostraConsumo();
     $("avviso-google").textContent = testo ||
@@ -249,11 +252,13 @@
     posizione = p;
     strade.clear();
     giro++;
-    if (chiaveGoogle) {
-      for (const [chiave, [km, minuti]] of Object.entries(leggi(MEMORIA_GOOGLE, {})[zona()] || {})) {
-        strade.set(chiave, { km, minuti, google: true });
+    try {
+      if (chiaveGoogle) {
+        for (const [chiave, [km, minuti]] of Object.entries(leggi(MEMORIA_GOOGLE, {})[zona()] || {})) {
+          strade.set(chiave, { km, minuti, google: true });
+        }
       }
-    }
+    } catch { /* un problema con le distanze ricordate non deve mai fermare la ricerca */ }
     mostra();
   }
 
