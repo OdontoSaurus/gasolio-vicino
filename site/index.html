@@ -73,11 +73,24 @@
   </section>
 
 
+  <details id="google">
+    <summary>Percorsi di Google Maps (facoltativo)</summary>
+    <p class="nota">Se incolli qui una tua chiave di Google Maps, per i 25 distributori più convenienti l'app usa i km di Google al posto di quelli gratuiti. La chiave resta salvata solo su questo dispositivo: non viene pubblicata né inviata ad altri che a Google.</p>
+    <label>La tua chiave
+      <input id="chiave" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…">
+    </label>
+    <div class="riga bottoni">
+      <button id="salva-chiave" type="button">Salva chiave</button>
+      <button id="togli-chiave" type="button">Rimuovi chiave</button>
+    </div>
+    <p id="avviso-google" class="nota" role="status"></p>
+  </details>
+
   <footer>
     <p class="nota">Il costo reale somma il prezzo del rifornimento e il carburante che consumi per andare al distributore e tornare. Per i distributori più convenienti la distanza è quella reale su strada. Dove compare «Distanza stimata» è la linea d'aria aumentata del 30%. I minuti non tengono conto del traffico.</p>
     <p id="aggiornamento"></p>
     <p>Prezzi comunicati dai gestori al Ministero delle Imprese e del Made in Italy, <a href="https://www.mimit.gov.it/it/open-data/elenco-dataset/carburanti-prezzi-praticati-e-anagrafica-degli-impianti">open data MIMIT</a>, licenza IODL 2.0. Il prezzo alla pompa può essere cambiato nel frattempo.</p>
-    <p>Percorsi calcolati da <a href="https://project-osrm.org/">OSRM</a> su dati © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Per calcolarli, il punto da cui cerchi e i distributori vicini vengono inviati a quel servizio. Nient'altro lascia il tuo telefono.</p>
+    <p>Percorsi calcolati da <a href="https://project-osrm.org/">OSRM</a> su dati © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Per calcolarli, il punto da cui cerchi e i distributori vicini vengono inviati a quel servizio. Se hai salvato una chiave Google, gli stessi punti vengono inviati anche a Google. Nient'altro lascia il tuo telefono.</p>
   </footer>
 </main>
 <script src="app.js"></script>

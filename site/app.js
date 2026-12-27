@@ -26,6 +26,79 @@
   const SERVIZIO_PERCORSI = "https://router.project-osrm.org/table/v1/driving/";
   const MASSIMO_PERCORSI = 80;  // distributori per cui chiedo la strada reale a ogni ricerca
   let attesaPercorsi = null;
+
+  // Percorsi di Google Maps: facoltativi, usati solo se su questo dispositivo è salvata una chiave personale.
+  const SERVIZIO_GOOGLE = "https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix";
+  const MASSIMO_GOOGLE = 25;          // distributori chiesti a Google per ogni ricerca
+  const TETTO_GOOGLE_MESE = 9000;     // sotto la soglia gratuita mensile di 10.000 elementi
+  const CHIAVE_GOOGLE = "myfuel-chiave-google", USO_GOOGLE = "myfuel-google-uso", MEMORIA_GOOGLE = "myfuel-google-percorsi";
+  const leggi = (nome, vuoto) => { try { return JSON.parse(localStorage.getItem(nome)) ?? vuoto; } catch { return vuoto; } };
+  const scrivi = (nome, valore) => { try { localStorage.setItem(nome, JSON.stringify(valore)); } catch { /* senza memoria va bene lo stesso */ } };
+  let chiaveGoogle = leggi(CHIAVE_GOOGLE, "");
+  const meseAttuale = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}`; };
+  const usoGoogle = () => { const u = leggi(USO_GOOGLE, {}); return u.mese === meseAttuale() ? u.elementi : 0; };
+  // Le distanze di Google vengono ricordate per zona di partenza (circa 100 metri), per non richiederle ogni volta.
+  const zona = () => `${posizione.lat.toFixed(3)},${posizione.lon.toFixed(3)}`;
+
+  function avvisoGoogle(testo) {
+    const uso = usoGoogle();
+    $("avviso-google").textContent = testo ||
+      (chiaveGoogle ? `Chiave salvata su questo dispositivo. Questo mese hai usato circa ${uso} percorsi Google su 10.000 gratuiti.`
+        : "Nessuna chiave salvata: l'app usa i percorsi gratuiti.");
+  }
+
+  async function percorsiGoogle(elenco) {
+    if (usoGoogle() + elenco.length > TETTO_GOOGLE_MESE) {
+      avvisoGoogle("Tetto mensile di sicurezza raggiunto: fino al mese prossimo uso i percorsi gratuiti.");
+      return;
+    }
+    const punto = (lat, lon) => ({ waypoint: { location: { latLng: { latitude: lat, longitude: lon } } } });
+    let risposta;
+    try {
+      risposta = await fetch(SERVIZIO_GOOGLE, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Goog-Api-Key": chiaveGoogle,
+          "X-Goog-FieldMask": "originIndex,destinationIndex,distanceMeters,duration,condition",
+        },
+        body: JSON.stringify({
+          origins: [punto(posizione.lat, posizione.lon)],
+          destinations: elenco.map((v) => punto(v.r[LAT], v.r[LON])),
+          travelMode: "DRIVE",
+          routingPreference: "TRAFFIC_UNAWARE",
+        }),
+        signal: AbortSignal.timeout(20000),
+      });
+    } catch {
+      avvisoGoogle("Google non è raggiungibile da questa pagina. Uso i percorsi gratuiti.");
+      return;
+    }
+    const esito = await risposta.json().catch(() => null);
+    if (!risposta.ok || !Array.isArray(esito)) {
+      const motivo = (esito && (esito.error || (esito[0] && esito[0].error)) || {}).message || `errore ${risposta.status}`;
+      avvisoGoogle(`Google ha rifiutato la richiesta: ${motivo}. Uso i percorsi gratuiti.`);
+      return;
+    }
+    scrivi(USO_GOOGLE, { mese: meseAttuale(), elementi: usoGoogle() + elenco.length });
+    const memoria = leggi(MEMORIA_GOOGLE, {});
+    const diZona = memoria[zona()] || {};
+    for (const voce of esito) {
+      const v = elenco[voce.destinationIndex || 0];
+      if (!v || voce.condition !== "ROUTE_EXISTS") continue;
+      const km = (voce.distanceMeters || 0) / 1000;
+      const minuti = Math.max(1, Math.round(parseFloat(voce.duration || "0") / 60));
+      const chiave = `${v.r[LAT]},${v.r[LON]}`;
+      strade.set(chiave, { km, minuti, google: true });
+      diZona[chiave] = [Math.round(km * 100) / 100, minuti];
+    }
+    delete memoria[zona()];
+    memoria[zona()] = diZona;                       // la zona usata per ultima va in fondo
+    const zone = Object.keys(memoria);
+    for (const vecchia of zone.slice(0, Math.max(0, zone.length - 15))) delete memoria[vecchia];
+    scrivi(MEMORIA_GOOGLE, memoria);
+    avvisoGoogle();
+  }
   let giro = 0;                 // cambia a ogni nuova posizione, per ignorare risposte arrivate tardi
 
   function stato(testo, errore = false) {
@@ -100,7 +173,7 @@
       if (strada > raggio) continue;
       const viaggio = (strada * 2 / kml) * prezzo;   // andata e ritorno
       trovati.push({ r, prezzo, giorni, data: r[iData], strada, viaggio, totale: prezzo * litri + viaggio,
-        reale: !!reale, minuti: reale ? reale.minuti : null });
+        reale: !!reale, google: !!(reale && reale.google), minuti: reale ? reale.minuti : null });
     }
     // I gestori a volte comunicano un prezzo sbagliato: scarto quelli troppo lontani dal prezzo tipico della zona.
     if (trovati.length >= 4) {
@@ -111,27 +184,41 @@
     return trovati;
   }
 
-  // Chiede al servizio di percorsi i km reali su strada per i distributori più promettenti.
+  async function percorsiLiberi(elenco) {
+    try {
+      const punti = [[posizione.lon, posizione.lat], ...elenco.map((v) => [v.r[LON], v.r[LAT]])]
+        .map((c) => c.join(",")).join(";");
+      const risposta = await fetch(`${SERVIZIO_PERCORSI}${punti}?sources=0&annotations=distance,duration`,
+        { signal: AbortSignal.timeout(15000) });
+      const esito = await risposta.json();
+      if (esito.code !== "Ok") return;
+      elenco.forEach((v, i) => {
+        const metri = esito.distances[0][i + 1], secondi = esito.durations[0][i + 1];
+        const chiave = `${v.r[LAT]},${v.r[LON]}`;
+        if (metri == null || strade.has(chiave)) return;   // non raggiungibile, oppure già nota
+        strade.set(chiave, { km: metri / 1000, minuti: Math.max(1, Math.round(secondi / 60)) });
+      });
+    } catch { /* servizio non raggiungibile: restano le distanze stimate */ }
+  }
+
+  // Chiede i km reali su strada per i distributori più promettenti: prima al servizio gratuito,
+  // poi, se c'è una chiave personale, a Google per i migliori.
   function chiediPercorsi(trovati) {
     clearTimeout(attesaPercorsi);
-    const mancanti = trovati.filter((v) => !v.reale).sort((a, b) => a.totale - b.totale).slice(0, MASSIMO_PERCORSI);
-    if (mancanti.length === 0) return;
     const mioGiro = giro;
     attesaPercorsi = setTimeout(async () => {
-      try {
-        const punti = [[posizione.lon, posizione.lat], ...mancanti.map((v) => [v.r[LON], v.r[LAT]])]
-          .map((c) => c.join(",")).join(";");
-        const risposta = await fetch(`${SERVIZIO_PERCORSI}${punti}?sources=0&annotations=distance,duration`,
-          { signal: AbortSignal.timeout(15000) });
-        const esito = await risposta.json();
-        if (mioGiro !== giro || esito.code !== "Ok") return;
-        mancanti.forEach((v, i) => {
-          const metri = esito.distances[0][i + 1], secondi = esito.durations[0][i + 1];
-          if (metri == null) return;   // punto non raggiungibile: resta la stima
-          strade.set(`${v.r[LAT]},${v.r[LON]}`, { km: metri / 1000, minuti: Math.max(1, Math.round(secondi / 60)) });
-        });
+      const perCosto = (a, b) => a.totale - b.totale;
+      const liberi = trovati.filter((v) => !v.reale).sort(perCosto).slice(0, MASSIMO_PERCORSI);
+      if (liberi.length) {
+        await percorsiLiberi(liberi);
+        if (mioGiro !== giro) return;
         mostra(false);
-      } catch { /* servizio non raggiungibile: restano le distanze stimate */ }
+      }
+      if (!chiaveGoogle) return;
+      const migliori = calcola().sort(perCosto).slice(0, MASSIMO_GOOGLE).filter((v) => !v.google);
+      if (migliori.length === 0) return;
+      await percorsiGoogle(migliori);
+      if (mioGiro === giro) mostra(false);
     }, 700);
   }
 
@@ -139,6 +226,11 @@
     posizione = p;
     strade.clear();
     giro++;
+    if (chiaveGoogle) {
+      for (const [chiave, [km, minuti]] of Object.entries(leggi(MEMORIA_GOOGLE, {})[zona()] || {})) {
+        strade.set(chiave, { km, minuti, google: true });
+      }
+    }
     mostra();
   }
 
@@ -168,7 +260,7 @@
       return s;
     };
     numeri.append(
-      voce(v.reale ? "Su strada" : "Distanza stimata", km(v.strada) + (v.minuti ? `, ${v.minuti} min` : "")),
+      voce(v.google ? "Su strada (Google)" : v.reale ? "Su strada" : "Distanza stimata", km(v.strada) + (v.minuti ? `, ${v.minuti} min` : "")),
       voce("Costo reale", euro(v.totale)),
       voce("di cui viaggio", euro(v.viaggio)),
     );
@@ -308,6 +400,17 @@
       mostra();
     });
   }
+  $("chiave").value = chiaveGoogle;
+  avvisoGoogle();
+  const cambiaChiave = (nuova) => {
+    chiaveGoogle = nuova;
+    $("chiave").value = nuova;
+    scrivi(CHIAVE_GOOGLE, nuova);
+    avvisoGoogle();
+    if (posizione) nuovaPosizione(posizione);
+  };
+  $("salva-chiave").addEventListener("click", () => cambiaChiave($("chiave").value.trim()));
+  $("togli-chiave").addEventListener("click", () => cambiaChiave(""));
   $("gps").addEventListener("click", usaGps);
   $("comune").addEventListener("change", usaComune);
   $("comune").addEventListener("keydown", (e) => { if (e.key === "Enter") usaComune(); });
