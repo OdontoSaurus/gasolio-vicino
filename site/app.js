@@ -30,26 +30,44 @@
   // Percorsi di Google Maps: facoltativi, usati solo se su questo dispositivo è salvata una chiave personale.
   const SERVIZIO_GOOGLE = "https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix";
   const MASSIMO_GOOGLE = 25;          // distributori chiesti a Google per ogni ricerca
-  const TETTO_GOOGLE_MESE = 9000;     // sotto la soglia gratuita mensile di 10.000 elementi
+  const TETTO_GOOGLE_GIORNO = 500;    // uguale alla quota giornaliera impostata su Google Cloud
+  const TETTO_GOOGLE_MESE = 4500;     // per dispositivo: con due dispositivi si resta sotto i 10.000 gratuiti al mese
   const CHIAVE_GOOGLE = "myfuel-chiave-google", USO_GOOGLE = "myfuel-google-uso", MEMORIA_GOOGLE = "myfuel-google-percorsi";
   const leggi = (nome, vuoto) => { try { return JSON.parse(localStorage.getItem(nome)) ?? vuoto; } catch { return vuoto; } };
   const scrivi = (nome, valore) => { try { localStorage.setItem(nome, JSON.stringify(valore)); } catch { /* senza memoria va bene lo stesso */ } };
   let chiaveGoogle = leggi(CHIAVE_GOOGLE, "");
   const meseAttuale = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}`; };
+  // Google azzera la quota giornaliera a mezzanotte dell'ora del Pacifico (le 9 del mattino in Italia).
+  const giornoGoogle = () => {
+    try { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date()); }
+    catch { return new Date().toDateString(); }
+  };
   const usoGoogle = () => { const u = leggi(USO_GOOGLE, {}); return u.mese === meseAttuale() ? u.elementi : 0; };
+  const usoGoogleOggi = () => { const u = leggi(USO_GOOGLE, {}); return u.giorno === giornoGoogle() ? (u.oggi || 0) : 0; };
+  const numero = (n) => n.toLocaleString("it-IT", { useGrouping: "always" });
+
+  function mostraConsumo() {
+    $("consumo").hidden = !chiaveGoogle;
+    $("consumo").textContent = `Percorsi Google su questo dispositivo: oggi ${numero(usoGoogleOggi())} di ${numero(TETTO_GOOGLE_GIORNO)}, ` +
+      `questo mese ${numero(usoGoogle())} di ${numero(TETTO_GOOGLE_MESE)}.`;
+  }
   // Le distanze di Google vengono ricordate per zona di partenza (circa 100 metri), per non richiederle ogni volta.
   const zona = () => `${posizione.lat.toFixed(3)},${posizione.lon.toFixed(3)}`;
 
   function avvisoGoogle(testo) {
-    const uso = usoGoogle();
+    mostraConsumo();
     $("avviso-google").textContent = testo ||
-      (chiaveGoogle ? `Chiave salvata su questo dispositivo. Questo mese hai usato circa ${uso} percorsi Google su 10.000 gratuiti.`
+      (chiaveGoogle ? "Chiave salvata su questo dispositivo. Il consumo di oggi e del mese è indicato in alto, sotto il numero dei distributori trovati. Il conteggio di oggi riparte alle 9 del mattino, quando Google azzera la quota giornaliera."
         : "Nessuna chiave salvata: l'app usa i percorsi gratuiti.");
   }
 
   async function percorsiGoogle(elenco) {
     if (usoGoogle() + elenco.length > TETTO_GOOGLE_MESE) {
-      avvisoGoogle("Tetto mensile di sicurezza raggiunto: fino al mese prossimo uso i percorsi gratuiti.");
+      avvisoGoogle("Tetto mensile di sicurezza raggiunto su questo dispositivo: fino al mese prossimo uso i percorsi gratuiti.");
+      return;
+    }
+    if (usoGoogleOggi() + elenco.length > TETTO_GOOGLE_GIORNO) {
+      avvisoGoogle("Quota giornaliera raggiunta: fino alle 9 di domattina uso i percorsi gratuiti.");
       return;
     }
     const punto = (lat, lon) => ({ waypoint: { location: { latLng: { latitude: lat, longitude: lon } } } });
@@ -80,7 +98,8 @@
       avvisoGoogle(`Google ha rifiutato la richiesta: ${motivo}. Uso i percorsi gratuiti.`);
       return;
     }
-    scrivi(USO_GOOGLE, { mese: meseAttuale(), elementi: usoGoogle() + elenco.length });
+    scrivi(USO_GOOGLE, { mese: meseAttuale(), elementi: usoGoogle() + elenco.length,
+      giorno: giornoGoogle(), oggi: usoGoogleOggi() + elenco.length });
     const memoria = leggi(MEMORIA_GOOGLE, {});
     const diZona = memoria[zona()] || {};
     for (const voce of esito) {

@@ -71,3 +71,4 @@ summary { font-weight: 700; font-size: 17px; cursor: pointer; min-height: 44px; 
 .nota, footer { color: var(--tenue); font-size: 14px; }
 footer { margin: 28px 0 40px; }
 a { color: inherit; }
+#consumo { margin: 4px 0 0; }
